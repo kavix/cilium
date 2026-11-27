@@ -424,9 +424,8 @@ skip_service_lookup:
 	return tail_call_internal(ctx, CILIUM_CALL_IPV6_CT_EGRESS, ext_err);
 }
 
-static __always_inline void *
-select_ct_map4(struct __ctx_buff *ctx __maybe_unused, int dir __maybe_unused,
-	       struct ipv4_ct_tuple *tuple)
+static __always_inline __u32
+select_cluster_id(struct __ctx_buff *ctx __maybe_unused, int dir __maybe_unused)
 {
 	__u32 cluster_id = 0;
 #ifdef ENABLE_CLUSTER_AWARE_ADDRESSING
@@ -435,7 +434,7 @@ select_ct_map4(struct __ctx_buff *ctx __maybe_unused, int dir __maybe_unused,
 	else if (dir == CT_INGRESS)
 		cluster_id = ctx_load_meta(ctx, CB_CLUSTER_ID_INGRESS);
 #endif
-	return get_cluster_ct_map4(tuple, cluster_id);
+	return cluster_id;
 }
 
 static __always_inline int drop_for_direction(struct __ctx_buff *ctx,
@@ -494,7 +493,8 @@ int NAME(struct __ctx_buff *ctx)						\
 	int ret = CTX_ACT_OK;							\
 	struct iphdr *ip4;							\
 	__s8 ext_err = 0;							\
-	void *map;								\
+	__u32 cluster_id = 0;							\
+	void *map, *stats_map;							\
 										\
 	ct_buffer = AUX(cilium_tail_call_buffer4);				\
 	ct_state = (struct ct_state *)&ct_buffer->ct_state;			\
@@ -508,17 +508,20 @@ int NAME(struct __ctx_buff *ctx)						\
 	tuple->saddr = ip4->saddr;						\
 	ct_buffer->l4_off = ETH_HLEN + ipv4_hdrlen(ip4);			\
 										\
-	map = select_ct_map4(ctx, DIR, tuple);					\
+	cluster_id = select_cluster_id(ctx, DIR);				\
+	map = get_cluster_ct_map4(tuple, cluster_id);				\
 	if (!map)								\
 		return drop_for_direction(ctx, DIR, DROP_CT_NO_MAP_FOUND,	\
 					  ext_err);				\
+										\
+	/* A missing stats map only skips the accounting. */			\
+	stats_map = get_cluster_ct_stats_map4(tuple, cluster_id);		\
 										\
 	/* After a per-packet LB action, we only want the CT lookup to match	\
 	 * in forward direction.						\
 	 */									\
 	if (ENABLE_PER_PACKET_LB && DIR == CT_EGRESS) {				\
 		struct ct_state ct_state_new = {};				\
-		__u32 cluster_id;						\
 		__u16 proxy_port;						\
 										\
 		lb4_ctx_restore_state(ctx, &ct_state_new, &proxy_port,		\
@@ -532,7 +535,7 @@ int NAME(struct __ctx_buff *ctx)						\
 			scope = SCOPE_FORWARD;					\
 	}									\
 										\
-	ct_buffer->ret = ct_lookup4(map, get_ct_stats_map4(tuple), 		\
+	ct_buffer->ret = ct_lookup4(map, stats_map,		 		\
 				    tuple, ctx, ip4, ct_buffer->l4_off,		\
 				    DIR, scope, ct_state,			\
 				    &ct_buffer->monitor);			\
@@ -1393,7 +1396,7 @@ static __always_inline int handle_ipv4_from_lxc(struct __ctx_buff *ctx, __u32 *d
 	__u32 cookie = 0;
 	bool from_l7lb = false;
 	__u32 cluster_id = 0;
-	void *ct_map, *ct_related_map = NULL;
+	void *ct_map, *ct_related_map = NULL, *ct_stats_map;
 
 	if (!revalidate_data(ctx, &data, &data_end, &ip4))
 		return DROP_INVALID;
@@ -1535,13 +1538,16 @@ ct_recreate4:
 		if (!ct_related_map)
 			return DROP_CT_NO_MAP_FOUND;
 
+		/* A missing stats map only skips the accounting. */
+		ct_stats_map = get_cluster_ct_stats_map4(tuple, cluster_id);
+
 		/* We could avoid creating related entries for legacy ClusterIP
 		 * handling here, but turns out that verifier cannot handle it.
 		 */
 		ct_state_new.proxy_redirect = proxy_port > 0;
 		ct_state_new.from_l7lb = from_l7lb;
 
-		ret = ct_create4(ct_map, get_ct_stats_map4(tuple), ct_related_map,
+		ret = ct_create4(ct_map, ct_stats_map, ct_related_map,
 				 tuple, ctx, CT_EGRESS, &ct_state_new, ext_err);
 		if (IS_ERR(ret))
 			return ret;
