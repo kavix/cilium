@@ -31,7 +31,6 @@ mock_fib_lookup(void *ctx __maybe_unused, const struct bpf_fib_lookup *params __
 ASSIGN_CONFIG(bool, enable_ipv4, true)
 ASSIGN_CONFIG(bool, enable_ipv6, true)
 ASSIGN_CONFIG(bool, enable_masquerade_ipv6, true)
-ASSIGN_CONFIG(bool, enable_conntrack_accounting, true)
 ASSIGN_CONFIG(bool, enable_conntrack_dir_accounting, true)
 ASSIGN_CONFIG(bool, enable_masquerade_ipv4, true)
 ASSIGN_CONFIG(bool, enable_host_firewall, true)
@@ -105,7 +104,6 @@ int egressgw_snat1_check(const struct __ctx_buff *ctx)
 {
 	return egressgw_snat_check(ctx, (struct egressgw_test_ctx) {
 			.test = TEST_SNAT1,
-			.packets = 1,
 			.tx_packets = 1,
 			.status_code = CTX_ACT_OK
 		});
@@ -138,7 +136,6 @@ int egressgw_snat1_2_reply_check(const struct __ctx_buff *ctx)
 	return egressgw_snat_check(ctx, (struct egressgw_test_ctx) {
 			.test = TEST_SNAT1,
 			.dir = CT_INGRESS,
-			.packets = 2,
 			.rx_packets = 1,
 			.tx_packets = 1,
 			.status_code = CTX_ACT_REDIRECT,
@@ -166,7 +163,6 @@ int egressgw_snat2_check(struct __ctx_buff *ctx)
 {
 	int ret = egressgw_snat_check(ctx, (struct egressgw_test_ctx) {
 			.test = TEST_SNAT2,
-			.packets = 1,
 			.tx_packets = 1,
 			.status_code = CTX_ACT_OK
 		});
@@ -205,7 +201,6 @@ int egressgw_tuple_collision1_check(const struct __ctx_buff *ctx)
 {
 	int ret = egressgw_snat_check(ctx, (struct egressgw_test_ctx) {
 			.test = TEST_SNAT_TUPLE_COLLISION,
-			.packets = 1,
 			.tx_packets = 1,
 			.status_code = CTX_ACT_OK
 		});
@@ -241,7 +236,6 @@ int egressgw_tuple_collision2_check(const struct __ctx_buff *ctx)
 	return egressgw_snat_check(ctx, (struct egressgw_test_ctx) {
 			.test = TEST_SNAT_TUPLE_COLLISION,
 			.tuple_collision = true,
-			.packets = 2,
 			.tx_packets = 2,
 			.status_code = CTX_ACT_OK
 		});
@@ -276,7 +270,6 @@ int egressgw_tuple_collision2_reply_check(const struct __ctx_buff *ctx)
 	int ret = egressgw_snat_check(ctx, (struct egressgw_test_ctx) {
 			.test = TEST_SNAT_TUPLE_COLLISION,
 			.dir = CT_INGRESS,
-			.packets = 3,
 			.tx_packets = 2,
 			.rx_packets = 1,
 			.status_code = CTX_ACT_REDIRECT,
@@ -456,7 +449,6 @@ int egressgw_snat1_check_v6(const struct __ctx_buff *ctx)
 {
 	return egressgw_snat_check_v6(ctx, (struct egressgw_test_ctx) {
 			.test = TEST_SNAT1,
-			.packets = 1,
 			.tx_packets = 1,
 			.status_code = CTX_ACT_OK
 		});
@@ -491,7 +483,6 @@ int egressgw_snat1_2_reply_check_v6(const struct __ctx_buff *ctx)
 	return egressgw_snat_check_v6(ctx, (struct egressgw_test_ctx) {
 			.test = TEST_SNAT1,
 			.dir = CT_INGRESS,
-			.packets = 2,
 			.rx_packets = 1,
 			.tx_packets = 1,
 			.status_code = CTX_ACT_REDIRECT,
@@ -522,7 +513,6 @@ int egressgw_snat2_check_v6(struct __ctx_buff *ctx)
 
 	int ret = egressgw_snat_check_v6(ctx, (struct egressgw_test_ctx) {
 			.test = TEST_SNAT2,
-			.packets = 1,
 			.tx_packets = 1,
 			.status_code = CTX_ACT_OK
 		});
@@ -568,7 +558,6 @@ int egressgw_tuple_collision1_check_v6(const struct __ctx_buff *ctx)
 
 	int ret = egressgw_snat_check_v6(ctx, (struct egressgw_test_ctx) {
 			.test = TEST_SNAT_TUPLE_COLLISION,
-			.packets = 1,
 			.tx_packets = 1,
 			.status_code = CTX_ACT_OK
 		});
@@ -608,7 +597,6 @@ int egressgw_tuple_collision2_check_v6(const struct __ctx_buff *ctx)
 	return egressgw_snat_check_v6(ctx, (struct egressgw_test_ctx) {
 			.test = TEST_SNAT_TUPLE_COLLISION,
 			.tuple_collision = true,
-			.packets = 2,
 			.rx_packets = 1,
 			.tx_packets = 1,
 			.status_code = CTX_ACT_OK
@@ -649,7 +637,6 @@ int egressgw_tuple_collision2_reply_check_v6(const struct __ctx_buff *ctx)
 	int ret = egressgw_snat_check_v6(ctx, (struct egressgw_test_ctx) {
 			.test = TEST_SNAT_TUPLE_COLLISION,
 			.dir = CT_INGRESS,
-			.packets = 3,
 			.rx_packets = 2,
 			.tx_packets = 1,
 			.status_code = CTX_ACT_REDIRECT,
