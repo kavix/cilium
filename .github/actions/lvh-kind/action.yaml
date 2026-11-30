@@ -109,8 +109,14 @@ runs:
         login-password: ${{ inputs.login-password }}
         auth-required: ${{ inputs.auth-required }}
 
+    - name: TEST ONLY add a blackholed apt mirror
+      shell: bash
+      run: |
+        printf 'https://192.0.2.1/ubuntu/\tpriority:1\n' | sudo tee -a /etc/apt/apt-mirrors.txt
+        cat /etc/apt/apt-mirrors.txt
+
     - name: Provision LVH VMs
-      uses: cilium/little-vm-helper@003bc00af42bdd704e8b0505dc47d571081a233a # v0.0.34
+      uses: cilium/little-vm-helper@e73ec376827b64a2caf1ac5e48099ed2058d237e # pr/aanm/lvh-drop-stalled-apt-mirrors
       with:
         test-name: ${{ inputs.test-name }}
         image-version: ${{ inputs.kernel }}
@@ -163,7 +169,7 @@ runs:
         lvh: 'true'
 
     - name: Create K8s cluster
-      uses: cilium/little-vm-helper@003bc00af42bdd704e8b0505dc47d571081a233a # v0.0.34
+      uses: cilium/little-vm-helper@e73ec376827b64a2caf1ac5e48099ed2058d237e # pr/aanm/lvh-drop-stalled-apt-mirrors
       with:
         provision: 'false'
         cmd: |

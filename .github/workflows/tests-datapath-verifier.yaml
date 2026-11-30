@@ -166,7 +166,7 @@ jobs:
           echo "full=${FULL_KERNEL}" >> $GITHUB_OUTPUT
 
       - name: Provision LVH VMs
-        uses: cilium/little-vm-helper@003bc00af42bdd704e8b0505dc47d571081a233a # v0.0.34
+        uses: cilium/little-vm-helper@e73ec376827b64a2caf1ac5e48099ed2058d237e # pr/aanm/lvh-drop-stalled-apt-mirrors
         with:
           test-name: datapath-bpf-complexity
           image: 'complexity-test'
@@ -199,7 +199,7 @@ jobs:
             rm -rf /usr/local/go
 
       - name: Run verifier tests (on PR branch)
-        uses: cilium/little-vm-helper@003bc00af42bdd704e8b0505dc47d571081a233a # v0.0.34
+        uses: cilium/little-vm-helper@e73ec376827b64a2caf1ac5e48099ed2058d237e # pr/aanm/lvh-drop-stalled-apt-mirrors
         if: ${{ github.event_name == 'workflow_dispatch' }}
         with:
           provision: 'false'
@@ -221,7 +221,7 @@ jobs:
             mv /host/datapath-verifier/verifier-complexity.json /host/datapath-verifier/verifier-complexity-pull.json
 
       - name: Run verifier tests (on base branch)
-        uses: cilium/little-vm-helper@003bc00af42bdd704e8b0505dc47d571081a233a # v0.0.34
+        uses: cilium/little-vm-helper@e73ec376827b64a2caf1ac5e48099ed2058d237e # pr/aanm/lvh-drop-stalled-apt-mirrors
         with:
           provision: 'false'
           cmd: |
