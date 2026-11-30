@@ -4,12 +4,9 @@
 package endpoint
 
 import (
-	"bytes"
 	"context"
 	"errors"
-	"io"
 	"net/netip"
-	"os"
 	"testing"
 	"testing/synctest"
 
@@ -17,21 +14,18 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/cilium/cilium/pkg/completion"
-	linuxConfig "github.com/cilium/cilium/pkg/datapath/linux/config"
 	"github.com/cilium/cilium/pkg/datapath/loader/metrics"
 	fakeendpoint "github.com/cilium/cilium/pkg/endpoint/fake"
 	"github.com/cilium/cilium/pkg/endpoint/regeneration"
 	endpointtypes "github.com/cilium/cilium/pkg/endpoint/types"
 	"github.com/cilium/cilium/pkg/identity"
 	"github.com/cilium/cilium/pkg/labels"
-	"github.com/cilium/cilium/pkg/lock"
 	"github.com/cilium/cilium/pkg/maps/lxcmap"
 	"github.com/cilium/cilium/pkg/maps/policymap"
 	fakepolicymap "github.com/cilium/cilium/pkg/maps/policymap/fake"
 	"github.com/cilium/cilium/pkg/option"
 	"github.com/cilium/cilium/pkg/policy"
 	"github.com/cilium/cilium/pkg/policy/types"
-	"github.com/cilium/cilium/pkg/testutils"
 	"github.com/cilium/cilium/pkg/u8proto"
 )
 
@@ -41,7 +35,6 @@ func newRegenTestEndpoint(t *testing.T, repo *policy.Repository, endpointPolicy 
 	ep := &Endpoint{
 		aliveCtx:                   t.Context(),
 		orchestrator:               &fakeendpoint.FakeOrchestrator{},
-		compilationLock:            &lock.RWMutex{},
 		policyRepo:                 repo,
 		dnsRulesAPI:                noopDNSRulesAPI{},
 		desiredPolicy:              endpointPolicy,
@@ -161,9 +154,9 @@ type regenerationDatapath struct {
 	events []string
 }
 
-func (d *regenerationDatapath) ReloadDatapath(context.Context, endpointtypes.Endpoint, *metrics.SpanStat) (string, error) {
+func (d *regenerationDatapath) ReloadDatapath(context.Context, endpointtypes.Endpoint, *metrics.SpanStat) error {
 	d.events = append(d.events, "load-bpf")
-	return "", nil
+	return nil
 }
 
 func (d *regenerationDatapath) WriteEndpoint(lxcmap.EndpointFrontend) error {
@@ -447,96 +440,6 @@ func TestWaitForProxyCompletionsDrainsRejectedUpdates(t *testing.T) {
 			} else if !tt.noWait {
 				require.NoError(t, pending.Err())
 				require.Equal(t, redirects, proxy.redirects)
-			}
-		})
-	}
-}
-
-func TestWriteInformationalComments(t *testing.T) {
-	s := setupEndpointSuite(t)
-
-	model := newTestEndpointModel(100, StateWaitingForIdentity)
-	p := createEndpointParams(t, s.orchestrator, s.repo, s.fetcher)
-	e, err := NewEndpointFromChangeModel(p, nil, &FakeEndpointProxy{}, model, nil)
-	require.NoError(t, err)
-
-	e.Start(uint16(model.ID))
-	t.Cleanup(e.Stop)
-
-	var f bytes.Buffer
-	err = e.writeInformationalComments(&f)
-	require.NoError(t, err)
-}
-
-type writeFunc func(io.Writer) error
-
-func BenchmarkWriteHeaderfile(b *testing.B) {
-	testutils.IntegrationTest(b)
-
-	s := setupEndpointSuite(b)
-
-	model := newTestEndpointModel(100, StateWaitingForIdentity)
-	p := createEndpointParams(b, s.orchestrator, s.repo, s.fetcher)
-	e, err := NewEndpointFromChangeModel(p, nil, &FakeEndpointProxy{}, model, nil)
-	require.NoError(b, err)
-
-	e.Start(uint16(model.ID))
-	b.Cleanup(e.Stop)
-
-	configWriter := &linuxConfig.HeaderfileWriter{}
-
-	targetComments := func(w io.Writer) error {
-		return e.writeInformationalComments(w)
-	}
-	targetConfig := func(w io.Writer) error {
-		return configWriter.WriteEndpointConfig(w, e)
-	}
-
-	var buf bytes.Buffer
-	memoryBacked := func() (io.Writer, func() error) {
-		return &buf, func() error { buf.Reset(); return nil }
-	}
-
-	f, err := os.CreateTemp("", "cilium_ep_bench_")
-	if err != nil {
-		b.Fatal(err)
-	}
-	defer f.Close()
-
-	fileBacked := func() (io.Writer, func() error) {
-		return f, func() error {
-			_, err := f.Seek(0, io.SeekStart)
-			return err
-		}
-	}
-
-	benchmarks := []struct {
-		name       string
-		outputFunc func() (io.Writer, func() error)
-		write      writeFunc
-	}{
-		{"in-memory-info", memoryBacked, targetComments},
-		{"in-memory-cfg", memoryBacked, targetConfig},
-		{"to-disk-info", fileBacked, targetComments},
-		{"to-disk-cfg", fileBacked, targetConfig},
-	}
-
-	for _, bm := range benchmarks {
-		b.Run(bm.name, func(b *testing.B) {
-			output, reset := bm.outputFunc()
-			// Prewarn caches, buffers and the golang JSON marshaller. Since we use b.Loop() this will not be counted
-			if err := bm.write(output); err != nil {
-				b.Fatal(err)
-			}
-
-			for b.Loop() {
-				// Reset buffer/file offset to avoid allocating unbounded amounts of memory or disk
-				if err := reset(); err != nil {
-					b.Fatal(err)
-				}
-				if err := bm.write(output); err != nil {
-					b.Fatal(err)
-				}
 			}
 		})
 	}

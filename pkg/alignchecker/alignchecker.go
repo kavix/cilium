@@ -6,9 +6,12 @@ package alignchecker
 import (
 	"encoding/binary"
 	"fmt"
+	"io"
 	"reflect"
 
 	"github.com/cilium/ebpf/btf"
+
+	"github.com/cilium/cilium/bpf"
 )
 
 // CheckStructAlignments checks whether size and offsets match of the given
@@ -22,7 +25,12 @@ import (
 // union fields can be referred with special tags - `align:"$union0"`,
 // `align:"$union1"`, etc.
 func CheckStructAlignments(pathToObj string, toCheck map[string][]any, checkOffsets bool) error {
-	spec, err := btf.LoadSpec(pathToObj)
+	obj, err := bpf.Collections.Open(pathToObj)
+	if err != nil {
+		return fmt.Errorf("cannot load BPF collections from %s: %w", pathToObj, err)
+	}
+
+	spec, err := btf.LoadSpecFromReader(obj.(io.ReaderAt))
 	if err != nil {
 		return fmt.Errorf("cannot parse BTF debug info %s: %w", pathToObj, err)
 	}
