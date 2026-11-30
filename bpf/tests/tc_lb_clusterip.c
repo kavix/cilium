@@ -188,13 +188,8 @@ int lb4_routable_clusterip_check(__maybe_unused const struct __ctx_buff *ctx)
 	ct_entry = map_lookup_elem(get_ct_map4(&tuple), &tuple);
 	assert(ct_entry);
 
-	struct ct_stats *stats = map_lookup_elem(get_ct_stats_map4(&tuple), &tuple);
-
-	if (!stats)
-		test_fatal("no CT stats entry found");
-
-	assert(stats->tx_packets == 1);
-	assert(stats->tx_bytes == ctx_full_len(ctx) - sizeof(__u32));
+	/* SERVICE entries are only accounted under DSR. */
+	assert(!map_lookup_elem(get_ct_stats_map4(&tuple), &tuple));
 
 	ASSERT_CTX_BUF_OFF("lb4_routable_clusterip", "Ether", ctx, sizeof(__u32),
 			   lb4_clusterip_post_dnat, sizeof(lb4_clusterip_post_dnat));
@@ -327,13 +322,8 @@ int lb6_routable_clusterip_check(__maybe_unused const struct __ctx_buff *ctx)
 	ct_entry = map_lookup_elem(get_ct_map6(&tuple), &tuple);
 	assert(ct_entry);
 
-	struct ct_stats *stats = map_lookup_elem(get_ct_stats_map6(&tuple), &tuple);
-
-	if (!stats)
-		test_fatal("no CT stats entry found");
-
-	assert(stats->tx_packets == 1);
-	assert(stats->tx_bytes == ctx_full_len(ctx) - sizeof(__u32));
+	/* SERVICE entries are only accounted under DSR. */
+	assert(!map_lookup_elem(get_ct_stats_map6(&tuple), &tuple));
 
 	ASSERT_CTX_BUF_OFF("lb6_routable_clusterip", "Ether", ctx, sizeof(__u32),
 			   lb6_clusterip_post_dnat, sizeof(lb6_clusterip_post_dnat));

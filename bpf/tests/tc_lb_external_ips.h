@@ -171,13 +171,8 @@ int lb4_external_ips_check(__maybe_unused const struct __ctx_buff *ctx)
 	ct_entry = map_lookup_elem(get_ct_map4(&tuple), &tuple);
 	assert(ct_entry);
 
-	struct ct_stats *stats = map_lookup_elem(get_ct_stats_map4(&tuple), &tuple);
-
-	if (!stats)
-		test_fatal("no CT stats entry found");
-
-	assert(stats->tx_packets == 1);
-	assert(stats->tx_bytes == sizeof(lb4_ns_external_ip_post_dnat));
+	/* SERVICE entries are only accounted under DSR. */
+	assert(!map_lookup_elem(get_ct_stats_map4(&tuple), &tuple));
 #else
 	/* Ensure packet is dropped. */
 	assert(*status_code == CTX_ACT_DROP);
@@ -272,13 +267,8 @@ int lb6_external_ips_check(__maybe_unused const struct __ctx_buff *ctx)
 	ct_entry = map_lookup_elem(get_ct_map6(&tuple), &tuple);
 	assert(ct_entry);
 
-	struct ct_stats *stats = map_lookup_elem(get_ct_stats_map6(&tuple), &tuple);
-
-	if (!stats)
-		test_fatal("no CT stats entry found");
-
-	assert(stats->tx_packets == 1);
-	assert(stats->tx_bytes == sizeof(lb6_ns_external_ip_post_dnat));
+	/* SERVICE entries are only accounted under DSR. */
+	assert(!map_lookup_elem(get_ct_stats_map6(&tuple), &tuple));
 #else
 	/* Ensure packet is dropped. */
 	assert(*status_code == CTX_ACT_DROP);

@@ -63,6 +63,15 @@ ASSIGN_CONFIG(bool, enable_nodeport, true)
 	.nexthdr = IPPROTO_TCP, \
 	.flags = TUPLE_F_SERVICE }
 
+/* Expected post-DNAT CT tuple, accounting the packets of the connection */
+#define EXPECTED_POST_DNAT_CT_TUPLE {\
+	.saddr = BACKEND_IP, \
+	.sport = CLIENT_PORT, \
+	.daddr = CLIENT_IP, \
+	.dport = BACKEND_PORT, \
+	.nexthdr = IPPROTO_TCP, \
+	.flags = TUPLE_F_OUT }
+
 /* Expected fragment ID to check for conntrack */
 #define EXPECTED_FRAG_ID { \
 	.saddr = CLIENT_IP, \
@@ -125,6 +134,15 @@ const __u8 lb4_ew_nodeport_fragment2_post_dnat[] = {
 	.dport = CLIENT_PORT, \
 	.nexthdr = IPPROTO_TCP, \
 	.flags = TUPLE_F_SERVICE }
+
+/* Expected post-DNAT CT tuple, accounting the packets of the connection */
+#define EXPECTED_POST_DNAT_CT_TUPLE6 {\
+	.saddr = *(union v6addr *)BACKEND_IPV6, \
+	.sport = CLIENT_PORT, \
+	.daddr = *(union v6addr *)CLIENT_IPV6, \
+	.dport = BACKEND_PORT, \
+	.nexthdr = IPPROTO_TCP, \
+	.flags = TUPLE_F_OUT }
 
 /* Expected fragment ID to check for conntrack */
 #define EXPECTED_FRAG_ID6 { \
@@ -216,6 +234,7 @@ int nodeport_lb4_fragments_1_check(struct __ctx_buff *ctx)
 	struct ct_entry *ct_entry;
 	struct ipv4_frag_l4ports *l4ports;
 	struct ipv4_ct_tuple expected_ct_tuple = EXPECTED_CT_TUPLE;
+	struct ipv4_ct_tuple post_dnat_ct_tuple = EXPECTED_POST_DNAT_CT_TUPLE;
 	struct ipv4_frag_id expected_frag_id = EXPECTED_FRAG_ID;
 	struct metrics_key metric_key = EXPECTED_METRIC_KEY;
 	__u64 count = 1;
@@ -259,7 +278,11 @@ int nodeport_lb4_fragments_1_check(struct __ctx_buff *ctx)
 	ct_entry = map_lookup_elem(get_ct_map4(&expected_ct_tuple), &expected_ct_tuple);
 	assert(ct_entry);
 
-	struct ct_stats *stats = map_lookup_elem(get_ct_stats_map4(&expected_ct_tuple), &expected_ct_tuple);
+	/* SERVICE entries are only accounted under DSR. */
+	assert(!map_lookup_elem(get_ct_stats_map4(&expected_ct_tuple), &expected_ct_tuple));
+
+	struct ct_stats *stats = map_lookup_elem(get_ct_stats_map4(&post_dnat_ct_tuple),
+						&post_dnat_ct_tuple);
 
 	if (!stats)
 		test_fatal("no CT stats entry found");
@@ -306,6 +329,7 @@ int nodeport_lb4_fragments_2_check(struct __ctx_buff *ctx)
 	void *data;
 	struct ct_entry *ct_entry;
 	struct ipv4_ct_tuple expected_ct_tuple = EXPECTED_CT_TUPLE;
+	struct ipv4_ct_tuple post_dnat_ct_tuple = EXPECTED_POST_DNAT_CT_TUPLE;
 	struct metrics_key metric_key = EXPECTED_METRIC_KEY;
 	__u64 count = 2;
 	__u64 bytes = 0;
@@ -344,7 +368,11 @@ int nodeport_lb4_fragments_2_check(struct __ctx_buff *ctx)
 	ct_entry = map_lookup_elem(get_ct_map4(&expected_ct_tuple), &expected_ct_tuple);
 	assert(ct_entry);
 
-	struct ct_stats *stats = map_lookup_elem(get_ct_stats_map4(&expected_ct_tuple), &expected_ct_tuple);
+	/* SERVICE entries are only accounted under DSR. */
+	assert(!map_lookup_elem(get_ct_stats_map4(&expected_ct_tuple), &expected_ct_tuple));
+
+	struct ct_stats *stats = map_lookup_elem(get_ct_stats_map4(&post_dnat_ct_tuple),
+						&post_dnat_ct_tuple);
 
 	if (!stats)
 		test_fatal("no CT stats entry found");
@@ -400,6 +428,7 @@ int nodeport_lb6_fragment1_check(struct __ctx_buff *ctx)
 	struct ct_entry *ct_entry;
 	struct ipv6_frag_id expected_frag_id = EXPECTED_FRAG_ID6;
 	struct ipv6_ct_tuple expected_ct_tuple = EXPECTED_CT_TUPLE6;
+	struct ipv6_ct_tuple post_dnat_ct_tuple = EXPECTED_POST_DNAT_CT_TUPLE6;
 	struct metrics_key metric_key = EXPECTED_METRIC_KEY;
 	__u64 metric_count = 3;
 	__u64 count = 1;
@@ -441,7 +470,11 @@ int nodeport_lb6_fragment1_check(struct __ctx_buff *ctx)
 	ct_entry = map_lookup_elem(get_ct_map6(&expected_ct_tuple), &expected_ct_tuple);
 	assert(ct_entry);
 
-	struct ct_stats *stats = map_lookup_elem(get_ct_stats_map6(&expected_ct_tuple), &expected_ct_tuple);
+	/* SERVICE entries are only accounted under DSR. */
+	assert(!map_lookup_elem(get_ct_stats_map6(&expected_ct_tuple), &expected_ct_tuple));
+
+	struct ct_stats *stats = map_lookup_elem(get_ct_stats_map6(&post_dnat_ct_tuple),
+						&post_dnat_ct_tuple);
 
 	if (!stats)
 		test_fatal("no CT stats entry found");
@@ -485,6 +518,7 @@ int nodeport_lb6_fragment2_check(struct __ctx_buff *ctx)
 	void *data;
 	struct ct_entry *ct_entry;
 	struct ipv6_ct_tuple expected_ct_tuple = EXPECTED_CT_TUPLE6;
+	struct ipv6_ct_tuple post_dnat_ct_tuple = EXPECTED_POST_DNAT_CT_TUPLE6;
 	struct metrics_key metric_key = EXPECTED_METRIC_KEY;
 	__u64 count = 2;
 	__u64 metric_count = 4;
@@ -522,7 +556,11 @@ int nodeport_lb6_fragment2_check(struct __ctx_buff *ctx)
 	ct_entry = map_lookup_elem(get_ct_map6(&expected_ct_tuple), &expected_ct_tuple);
 	assert(ct_entry);
 
-	struct ct_stats *stats = map_lookup_elem(get_ct_stats_map6(&expected_ct_tuple), &expected_ct_tuple);
+	/* SERVICE entries are only accounted under DSR. */
+	assert(!map_lookup_elem(get_ct_stats_map6(&expected_ct_tuple), &expected_ct_tuple));
+
+	struct ct_stats *stats = map_lookup_elem(get_ct_stats_map6(&post_dnat_ct_tuple),
+						&post_dnat_ct_tuple);
 
 	if (!stats)
 		test_fatal("no CT stats entry found");
