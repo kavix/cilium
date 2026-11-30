@@ -40,5 +40,7 @@ func Wireguard(lnc *Config, link netlink.Link) any {
 
 	cfg.EnableNodeEncryption = lnc.EnableNodeEncryption
 
+	cfg.EnableConntrackDirAccounting = option.Config.BPFConntrackDirAccounting
+
 	return cfg
 }
