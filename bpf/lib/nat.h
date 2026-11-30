@@ -367,7 +367,9 @@ snat_v4_nat_handle_mapping(const struct __ctx_buff *ctx,
 		/* Lookup with SCOPE_FORWARD. Ports are already in correct layout: */
 		ipv4_ct_tuple_swap_addrs(&tuple_snat);
 
-		ret = ct_lazy_lookup4(get_ct_map4(&tuple_snat), &tuple_snat, ctx,
+		ret = ct_lazy_lookup4(get_ct_map4(&tuple_snat),
+				      get_ct_stats_map4(&tuple_snat),
+				      &tuple_snat, ctx,
 				      fraginfo, off, CT_EGRESS, SCOPE_FORWARD,
 				      CT_ENTRY_ANY, NULL, &trace->monitor);
 		if (ret < 0)
@@ -375,7 +377,8 @@ snat_v4_nat_handle_mapping(const struct __ctx_buff *ctx,
 
 		trace->reason = (enum trace_reason)ret;
 		if (ret == CT_NEW) {
-			ret = ct_create4(get_ct_map4(&tuple_snat), NULL,
+			ret = ct_create4(get_ct_map4(&tuple_snat),
+					 get_ct_stats_map4(&tuple_snat), NULL,
 					 &tuple_snat, ctx, CT_EGRESS,
 					 NULL, ext_err);
 			if (IS_ERR(ret))
@@ -494,7 +497,9 @@ snat_v4_rev_nat_handle_mapping(const struct __ctx_buff *ctx,
 		 */
 		ipv4_ct_tuple_swap_ports(&tuple_revsnat);
 
-		ret = ct_lazy_lookup4(get_ct_map4(&tuple_revsnat), &tuple_revsnat, ctx,
+		ret = ct_lazy_lookup4(get_ct_map4(&tuple_revsnat),
+				      get_ct_stats_map4(&tuple_revsnat),
+				      &tuple_revsnat, ctx,
 				      fraginfo, off, CT_INGRESS, SCOPE_REVERSE,
 				      CT_ENTRY_ANY, NULL, &trace->monitor);
 		if (ret < 0)
@@ -1493,7 +1498,9 @@ snat_v6_nat_handle_mapping(const struct __ctx_buff *ctx,
 		/* Lookup with SCOPE_FORWARD. Ports are already in correct layout: */
 		ipv6_ct_tuple_swap_addrs(tuple_snat);
 
-		ret = ct_lazy_lookup6(get_ct_map6(tuple_snat), tuple_snat, ctx,
+		ret = ct_lazy_lookup6(get_ct_map6(tuple_snat),
+				      get_ct_stats_map6(tuple_snat),
+				      tuple_snat, ctx,
 				      fraginfo, off, CT_EGRESS, SCOPE_FORWARD,
 				      CT_ENTRY_ANY, NULL, &trace->monitor);
 		if (ret < 0)
@@ -1501,7 +1508,8 @@ snat_v6_nat_handle_mapping(const struct __ctx_buff *ctx,
 
 		trace->reason = (enum trace_reason)ret;
 		if (ret == CT_NEW) {
-			ret = ct_create6(get_ct_map6(tuple_snat), NULL,
+			ret = ct_create6(get_ct_map6(tuple_snat),
+					 get_ct_stats_map6(tuple_snat), NULL,
 					 tuple_snat, ctx, CT_EGRESS,
 					 NULL, ext_err);
 			if (IS_ERR(ret))
@@ -1608,7 +1616,9 @@ snat_v6_rev_nat_handle_mapping(const struct __ctx_buff *ctx,
 		 */
 		ipv6_ct_tuple_swap_ports(&tuple_revsnat);
 
-		ret = ct_lazy_lookup6(get_ct_map6(&tuple_revsnat), &tuple_revsnat, ctx,
+		ret = ct_lazy_lookup6(get_ct_map6(&tuple_revsnat),
+				      get_ct_stats_map6(&tuple_revsnat),
+				      &tuple_revsnat, ctx,
 				      fraginfo, off, CT_INGRESS, SCOPE_REVERSE,
 				      CT_ENTRY_ANY, NULL, &trace->monitor);
 		if (ret < 0)
