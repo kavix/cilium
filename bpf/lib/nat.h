@@ -339,6 +339,28 @@ out:
 	return ret;
 }
 
+/* With HostFirewall, bpf_host already tracks connections of host IPs and
+ * accounts them in the CT stats. The SNAT CT lookups below hit the very same
+ * CT entry, so skip the accounting there to avoid counting each packet twice.
+ * This also applies to RevSNAT in XDP, as the packet then goes through
+ * HostFirewall in bpf_host.
+ */
+static __always_inline const void *
+snat_v4_ct_stats_map(const struct ipv4_ct_tuple *tuple, __be32 host_addr __maybe_unused)
+{
+#if defined(IS_BPF_HOST) || defined(IS_BPF_XDP)
+	if (CONFIG(enable_host_firewall)) {
+		const struct remote_endpoint_info *info;
+
+		info = lookup_ip4_remote_endpoint(host_addr, 0);
+		if (info && info->sec_identity == HOST_ID)
+			return NULL;
+	}
+#endif
+
+	return get_ct_stats_map4(tuple);
+}
+
 static __always_inline int
 snat_v4_nat_handle_mapping(const struct __ctx_buff *ctx,
 			   const struct ipv4_ct_tuple *tuple,
@@ -361,14 +383,16 @@ snat_v4_nat_handle_mapping(const struct __ctx_buff *ctx,
 
 	if (needs_ct) {
 		struct ipv4_ct_tuple tuple_snat;
+		const void *stats_map;
 		int ret;
 
 		memcpy(&tuple_snat, tuple, sizeof(tuple_snat));
 		/* Lookup with SCOPE_FORWARD. Ports are already in correct layout: */
 		ipv4_ct_tuple_swap_addrs(&tuple_snat);
 
-		ret = ct_lazy_lookup4(get_ct_map4(&tuple_snat),
-				      get_ct_stats_map4(&tuple_snat),
+		stats_map = snat_v4_ct_stats_map(&tuple_snat, tuple->saddr);
+
+		ret = ct_lazy_lookup4(get_ct_map4(&tuple_snat), stats_map,
 				      &tuple_snat, ctx,
 				      fraginfo, off, CT_EGRESS, SCOPE_FORWARD,
 				      CT_ENTRY_ANY, NULL, &trace->monitor);
@@ -377,8 +401,7 @@ snat_v4_nat_handle_mapping(const struct __ctx_buff *ctx,
 
 		trace->reason = (enum trace_reason)ret;
 		if (ret == CT_NEW) {
-			ret = ct_create4(get_ct_map4(&tuple_snat),
-					 get_ct_stats_map4(&tuple_snat), NULL,
+			ret = ct_create4(get_ct_map4(&tuple_snat), stats_map, NULL,
 					 &tuple_snat, ctx, CT_EGRESS,
 					 NULL, ext_err);
 			if (IS_ERR(ret))
@@ -498,7 +521,8 @@ snat_v4_rev_nat_handle_mapping(const struct __ctx_buff *ctx,
 		ipv4_ct_tuple_swap_ports(&tuple_revsnat);
 
 		ret = ct_lazy_lookup4(get_ct_map4(&tuple_revsnat),
-				      get_ct_stats_map4(&tuple_revsnat),
+				      snat_v4_ct_stats_map(&tuple_revsnat,
+							   (*state)->to_daddr),
 				      &tuple_revsnat, ctx,
 				      fraginfo, off, CT_INGRESS, SCOPE_REVERSE,
 				      CT_ENTRY_ANY, NULL, &trace->monitor);
@@ -1474,6 +1498,25 @@ out:
 }
 
 DEFINE_AUX(struct ipv6_nat_entry, snat_v6_nhm_nat_entry);
+
+/* See snat_v4_ct_stats_map(). */
+static __always_inline const void *
+snat_v6_ct_stats_map(const struct ipv6_ct_tuple *tuple,
+		     const union v6addr *host_addr __maybe_unused)
+{
+#if defined(IS_BPF_HOST) || defined(IS_BPF_XDP)
+	if (CONFIG(enable_host_firewall)) {
+		const struct remote_endpoint_info *info;
+
+		info = lookup_ip6_remote_endpoint(host_addr, 0);
+		if (info && info->sec_identity == HOST_ID)
+			return NULL;
+	}
+#endif
+
+	return get_ct_stats_map6(tuple);
+}
+
 DEFINE_AUX(struct ipv6_ct_tuple, snat_v6_nhm_tuple);
 
 static __always_inline int
@@ -1492,14 +1535,17 @@ snat_v6_nat_handle_mapping(const struct __ctx_buff *ctx,
 
 	if (needs_ct) {
 		struct ipv6_ct_tuple *tuple_snat = AUX(snat_v6_nhm_tuple);
+		const void *stats_map;
 		int ret;
 
 		memcpy(tuple_snat, tuple, sizeof(*tuple_snat));
 		/* Lookup with SCOPE_FORWARD. Ports are already in correct layout: */
 		ipv6_ct_tuple_swap_addrs(tuple_snat);
 
+		stats_map = snat_v6_ct_stats_map(tuple_snat, &tuple->saddr);
+
 		ret = ct_lazy_lookup6(get_ct_map6(tuple_snat),
-				      get_ct_stats_map6(tuple_snat),
+				      stats_map,
 				      tuple_snat, ctx,
 				      fraginfo, off, CT_EGRESS, SCOPE_FORWARD,
 				      CT_ENTRY_ANY, NULL, &trace->monitor);
@@ -1509,7 +1555,7 @@ snat_v6_nat_handle_mapping(const struct __ctx_buff *ctx,
 		trace->reason = (enum trace_reason)ret;
 		if (ret == CT_NEW) {
 			ret = ct_create6(get_ct_map6(tuple_snat),
-					 get_ct_stats_map6(tuple_snat), NULL,
+					 stats_map, NULL,
 					 tuple_snat, ctx, CT_EGRESS,
 					 NULL, ext_err);
 			if (IS_ERR(ret))
@@ -1617,7 +1663,8 @@ snat_v6_rev_nat_handle_mapping(const struct __ctx_buff *ctx,
 		ipv6_ct_tuple_swap_ports(&tuple_revsnat);
 
 		ret = ct_lazy_lookup6(get_ct_map6(&tuple_revsnat),
-				      get_ct_stats_map6(&tuple_revsnat),
+				      snat_v6_ct_stats_map(&tuple_revsnat,
+							   &(*state)->to_daddr),
 				      &tuple_revsnat, ctx,
 				      fraginfo, off, CT_INGRESS, SCOPE_REVERSE,
 				      CT_ENTRY_ANY, NULL, &trace->monitor);
