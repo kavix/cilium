@@ -144,4 +144,21 @@ func TestFeatureSet_extractFromConfigMap(t *testing.T) {
 	assert.True(t, fs[BPFLBExternalClusterIP].Enabled)
 	assert.True(t, fs[BGPControlPlane].Enabled)
 	assert.Equal(t, "eni", fs[CiliumIPAMMode].Mode)
+	assert.False(t, fs[IdentityManagementMode].Enabled)
+	assert.Equal(t, "agent", fs[IdentityManagementMode].Mode)
+	assert.False(t, fs[CiliumEndpointSlice].Enabled)
+	assert.False(t, fs[DisableEndpointCRD].Enabled)
+	assert.False(t, fs[IdentityLabelFilter].Enabled)
+
+	cm.Data["identity-management-mode"] = "operator"
+	cm.Data["enable-cilium-endpoint-slice"] = "true"
+	cm.Data["disable-endpoint-crd"] = "true"
+	cm.Data["labels"] = "k8s:kind k8s:name"
+	fs.ExtractFromConfigMap(&cm)
+	assert.True(t, fs[IdentityManagementMode].Enabled)
+	assert.Equal(t, "operator", fs[IdentityManagementMode].Mode)
+	assert.True(t, fs[CiliumEndpointSlice].Enabled)
+	assert.True(t, fs[DisableEndpointCRD].Enabled)
+	assert.True(t, fs[IdentityLabelFilter].Enabled)
+	assert.Equal(t, "k8s:kind k8s:name", fs[IdentityLabelFilter].Mode)
 }

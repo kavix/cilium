@@ -143,6 +143,10 @@ var appLabels = map[string]string{
 	"app.kubernetes.io/name": "cilium-cli",
 }
 
+// IgnoredTestPodLabelKey is attached to connectivity test pods so custom
+// identity-label filters can be verified to strip non-selected labels.
+const IgnoredTestPodLabelKey = "cilium.io/connectivity-test-ignored"
+
 type deploymentParameters struct {
 	Name                          string
 	Kind                          string
@@ -214,8 +218,9 @@ func newDeployment(p deploymentParameters) *appsv1.Deployment {
 				ObjectMeta: metav1.ObjectMeta{
 					Name: p.Name,
 					Labels: map[string]string{
-						"name": p.Name,
-						"kind": p.Kind,
+						"name":                 p.Name,
+						"kind":                 p.Kind,
+						IgnoredTestPodLabelKey: "true",
 					},
 					Annotations: p.Annotations,
 				},
@@ -341,8 +346,9 @@ func newDaemonSet(p daemonSetParameters) *appsv1.DaemonSet {
 				ObjectMeta: metav1.ObjectMeta{
 					Name: p.Name,
 					Labels: map[string]string{
-						"name": p.Name,
-						"kind": p.Kind,
+						"name":                 p.Name,
+						"kind":                 p.Kind,
+						IgnoredTestPodLabelKey: "true",
 					},
 					Annotations: p.Annotations,
 				},

@@ -129,6 +129,11 @@ const (
 	DefaultGlobalNamespace Feature = "clustermesh-default-global-namespace"
 
 	SubnetTopology Feature = "subnet-topology"
+
+	IdentityManagementMode Feature = "identity-management-mode"
+	CiliumEndpointSlice    Feature = "enable-cilium-endpoint-slice"
+	DisableEndpointCRD     Feature = "disable-endpoint-crd"
+	IdentityLabelFilter    Feature = "labels"
 )
 
 // Feature is the name of a Cilium Feature (e.g. l7-proxy, cni chaining mode etc)
@@ -437,6 +442,29 @@ func (fs Set) ExtractFromConfigMap(cm *v1.ConfigMap) {
 
 	fs[DefaultGlobalNamespace] = Status{
 		Enabled: cm.Data[string(DefaultGlobalNamespace)] == "true",
+	}
+
+	identityMgmtMode := "agent"
+	if v, ok := cm.Data[string(IdentityManagementMode)]; ok && v != "" {
+		identityMgmtMode = v
+	}
+	fs[IdentityManagementMode] = Status{
+		Enabled: identityMgmtMode == "operator" || identityMgmtMode == "both",
+		Mode:    identityMgmtMode,
+	}
+
+	fs[CiliumEndpointSlice] = Status{
+		Enabled: cm.Data[string(CiliumEndpointSlice)] == "true",
+	}
+
+	fs[DisableEndpointCRD] = Status{
+		Enabled: cm.Data[string(DisableEndpointCRD)] == "true",
+	}
+
+	labelFilter, hasLabelFilter := cm.Data[string(IdentityLabelFilter)]
+	fs[IdentityLabelFilter] = Status{
+		Enabled: hasLabelFilter && strings.TrimSpace(labelFilter) != "",
+		Mode:    labelFilter,
 	}
 }
 

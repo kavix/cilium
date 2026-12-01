@@ -32,6 +32,7 @@ func (t egressGatewayMultigateway) build(ct *check.ConnectivityTest, _ map[strin
 		WithFeatureRequirements(
 			features.RequireEnabled(features.EgressGateway),
 			features.RequireEnabled(features.NodeWithoutCilium),
+			features.RequireDisabled(features.DisableEndpointCRD),
 		).
 		WithScenarios(tests.EgressGatewayMultigateway())
 }
